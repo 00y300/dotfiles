@@ -1,6 +1,6 @@
 return {
   "nickjvandyke/opencode.nvim",
-  version = "*",
+  -- version = "*",
   dependencies = {
     {
       ---@module "snacks"
@@ -33,7 +33,8 @@ return {
     },
   },
   config = function()
-    local opencode_cmd = "opencode --port"
+    -- OpenCode v2 runs a background daemon; no --port flag is needed.
+    local opencode_cmd = "opencode"
     ---@type snacks.terminal.Opts
     local snacks_terminal_opts = {
       win = {
@@ -52,22 +53,13 @@ return {
         start = function()
           require("snacks.terminal").open(opencode_cmd, snacks_terminal_opts)
         end,
-        stop = function()
-          local t = require("snacks.terminal").get(opencode_cmd, snacks_terminal_opts)
-          if t then
-            t:close()
-          end
-        end,
-        toggle = function()
-          require("snacks.terminal").toggle(opencode_cmd, snacks_terminal_opts)
-        end,
       },
     }
 
     vim.o.autoread = true
 
     vim.keymap.set({ "n", "x" }, "<C-a>", function()
-      require("opencode").ask("@this: ", { submit = true })
+      require("opencode").ask("@this: ")
     end, { desc = "Ask opencode…" })
     vim.keymap.set({ "n", "x" }, "<C-x>", function()
       require("opencode").select()

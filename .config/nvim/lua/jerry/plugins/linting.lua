@@ -4,6 +4,20 @@ return {
   config = function()
     local lint = require("lint")
 
+    -- clang-tidy interprets .h files as C unless the language is forced.
+    -- Keep the normal linter for .cpp files, but run headers as C++.
+    local clangtidy = lint.linters.clangtidy
+    lint.linters.clangtidy = function()
+      local filename = vim.api.nvim_buf_get_name(0)
+      if filename:match("%.h$") or filename:match("%.hh$") or filename:match("%.hpp$") then
+        return vim.tbl_extend("force", clangtidy, {
+          append_fname = false,
+          args = { "--quiet", filename, "--", "-x", "c++" },
+        })
+      end
+      return clangtidy
+    end
+
     lint.linters_by_ft = {
       javascript = { "eslint_d" },
       typescript = { "eslint_d" },

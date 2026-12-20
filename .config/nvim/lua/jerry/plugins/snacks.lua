@@ -78,7 +78,15 @@ return {
             },
           },
           buffers = {
-            hidden = true,
+            -- Do not keep showing buffers that were removed with :bdelete.
+            -- Also keep DAP/Overseer terminal buffers out of the file picker.
+            hidden = false,
+            unloaded = false,
+            filter = {
+              filter = function(item)
+                return item.buftype == ""
+              end,
+            },
             win = {
               input = {
                 keys = {
@@ -98,6 +106,17 @@ return {
           -- wo = { wrap = true } -- Wrap notifications
         },
       },
+    })
+
+    -- Refresh an already-open buffer picker after :bdelete/:bwipeout.
+    vim.api.nvim_create_autocmd({ "BufDelete", "BufWipeout" }, {
+      group = vim.api.nvim_create_augroup("snacks_buffer_picker", { clear = true }),
+      callback = function()
+        for _, picker in ipairs(Snacks.picker.get({ source = "buffers" })) do
+          picker.preview:reset()
+          picker:refresh()
+        end
+      end,
     })
   end,
   keys = {

@@ -152,8 +152,6 @@ return {
         "clangd",
         "--background-index",
         "--clang-tidy",
-
-        "--compile-commands-dir=/nonexistent",
         -- NO --query-driver: nvcc can't answer `nvcc -E -v -x cuda -` (fails on
         -- stdin), which corrupts system-include extraction and degrades the parse.
         -- All includes come from .clangd explicitly, so the driver query is unneeded.
@@ -177,14 +175,46 @@ return {
 
     vim.lsp.enable("ts_ls")
     -- Harper language server for markdown (ONLY for .md files)
+    -- Prefer a project-local `.harper-dictionary.txt` (workspace dictionary) when
+    -- one exists: search from the file's directory upwards, then the editor's cwd.
+    local function harper_workspace_dict()
+      local function find(dir)
+        while dir and #dir > 1 do
+          local candidate = vim.fs.joinpath(dir, ".harper-dictionary.txt")
+          if vim.uv.fs_stat(candidate) then
+            return candidate
+          end
+          local parent = vim.fs.dirname(dir)
+          if parent == dir then
+            break
+          end
+          dir = parent
+        end
+        return nil
+      end
+
+      local cwd = vim.fn.getcwd()
+      local buf_name = vim.api.nvim_buf_get_name(0)
+      local buf_dir = buf_name ~= "" and vim.fs.dirname(buf_name) or nil
+      return (buf_dir and find(buf_dir)) or find(cwd)
+    end
+
     vim.lsp.enable("harper_ls")
     vim.lsp.config("harper_ls", {
       capabilities = capabilities,
       filetypes = { "markdown", "text", "tex", "typst" },
       root_markers = {}, -- Remove .git root marker
+      before_init = function(_, cfg)
+        -- Settings are sent to the server right after initialization, so this is
+        -- the last chance to point Harper at the local dictionary.
+        cfg.settings = cfg.settings or {}
+        cfg.settings["harper-ls"] = cfg.settings["harper-ls"] or {}
+        cfg.settings["harper-ls"].workspaceDictPath = harper_workspace_dict() or ""
+      end,
       settings = {
         ["harper-ls"] = {
           userDictPath = "",
+          workspaceDictPath = "", -- replaced in before_init with the local dict, if any
           fileDictPath = "",
           linters = {
             SpellCheck = true,

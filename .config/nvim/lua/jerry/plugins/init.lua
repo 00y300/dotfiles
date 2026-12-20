@@ -1,6 +1,9 @@
 return {
   "mrjones2014/smart-splits.nvim",
   lazy = false, -- Don't lazy load for tmux integration
+  dependencies = {
+    { "smart-splits-nvim/backend-tmux", main = "smart-splits-backend-tmux" },
+  },
   config = function()
     require("smart-splits").setup({
       -- Ignored buffer types (only while resizing)
@@ -11,26 +14,30 @@ return {
       },
       -- Ignored filetypes (only while resizing)
       ignored_filetypes = { "NvimTree" },
-      -- the default number of lines/columns to resize by at a time
-      default_amount = 3,
-      -- Desired behavior when your cursor is at an edge and you
-      -- are moving towards that same edge:
-      -- 'wrap' => Wrap to opposite side
-      -- 'split' => Create a new split in the desired direction
-      -- 'stop' => Do nothing
-      at_edge = "edge",
-      -- when moving cursor between splits left or right,
-      -- place the cursor on the same row of the *screen*
-      -- regardless of line numbers. False by default.
-      move_cursor_same_row = false,
-      -- whether the cursor should follow the buffer when swapping
-      cursor_follows_swapped_bufs = false,
-      -- enable or disable a multiplexer integration;
-      -- automatically determined, unless explicitly disabled or set,
-      -- by checking the $TERM_PROGRAM environment variable
-      multiplexer_integration = "tmux",
-      -- disable multiplexer navigation if current multiplexer pane is zoomed
-      disable_multiplexer_nav_when_zoomed = true,
+      resize = {
+        -- the default number of lines/columns to resize by at a time
+        amount = 3,
+      },
+      move = {
+        -- Desired behavior when your cursor is at an edge and you
+        -- are moving towards that same edge:
+        -- 'wrap' => Wrap to opposite side
+        -- 'split' => Create a new split in the desired direction
+        -- 'stop' => Do nothing
+        at_edge = "wrap",
+        -- when moving cursor between splits left or right,
+        -- place the cursor on the same row of the *screen*
+        -- regardless of line numbers. False by default.
+        same_row = false,
+      },
+      swap = {
+        -- whether the cursor should follow the buffer when swapping
+        move_cursor = false,
+      },
+      mux = {
+        -- multiplexer backends moved to their own plugins in v3
+        backend = "smart-splits-backend-tmux",
+      },
     })
 
     -- Key mappings
@@ -41,7 +48,12 @@ return {
     keymap("n", "<C-j>", require("smart-splits").move_cursor_down, { desc = "Move to below split" })
     keymap("n", "<C-k>", require("smart-splits").move_cursor_up, { desc = "Move to above split" })
     keymap("n", "<C-l>", require("smart-splits").move_cursor_right, { desc = "Move to right split" })
-    keymap("n", "<C-\\>", require("smart-splits").move_cursor_previous, { desc = "Move to previous split" })
+
+    -- Resizing splits
+    keymap("n", "<M-h>", require("smart-splits").resize_left, { desc = "Resize split left" })
+    keymap("n", "<M-j>", require("smart-splits").resize_down, { desc = "Resize split down" })
+    keymap("n", "<M-k>", require("smart-splits").resize_up, { desc = "Resize split up" })
+    keymap("n", "<M-l>", require("smart-splits").resize_right, { desc = "Resize split right" })
 
     -- Swapping buffers between windows
     keymap("n", "<leader><leader>h", require("smart-splits").swap_buf_left, { desc = "Swap buffer left" })

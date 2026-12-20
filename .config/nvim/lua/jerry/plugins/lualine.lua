@@ -83,7 +83,17 @@ return {
     end
     require("lualine").setup({
       options = {
-        theme = "ayu_mirage",
+        -- Follow the Catppuccin flavour (mocha/latte) so the statusline and its
+        -- filetype web icons re-theme when the colourscheme toggles. lualine
+        -- re-evaluates this function on every ColorScheme event.
+        theme = function()
+          local flavour = vim.o.background == "light" and "latte" or "mocha"
+          local ok, builder = pcall(require, "catppuccin.utils.lualine")
+          if not ok then
+            return "auto"
+          end
+          return builder(flavour)
+        end,
         globalstatus = true,
       },
       sections = {
