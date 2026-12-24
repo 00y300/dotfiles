@@ -136,14 +136,23 @@ return {
       -- Helper: find executable in build directory
       -- ══════════════════════════════════════════════════════════
       local function find_build_executable()
-        local build_dir = cwd .. "/build"
         local executables = {}
+        local build_dirs = {
+          cwd .. "/build-gcc16",
+          cwd .. "/build",
+          cwd .. "/build-clang",
+        }
 
-        if vim.fn.isdirectory(build_dir) == 1 then
-          local files = vim.fn.globpath(build_dir, "*", false, true)
-          for _, f in ipairs(files) do
-            if vim.fn.executable(f) == 1 and vim.fn.isdirectory(f) == 0 then
-              table.insert(executables, f)
+        for _, build_dir in ipairs(build_dirs) do
+          if vim.fn.isdirectory(build_dir) == 1 then
+            local files = vim.fn.globpath(build_dir, "*", false, true)
+            for _, f in ipairs(files) do
+              if vim.fn.executable(f) == 1 and vim.fn.isdirectory(f) == 0 then
+                table.insert(executables, f)
+              end
+            end
+            if #executables > 0 then
+              break
             end
           end
         end
@@ -153,7 +162,7 @@ return {
         elseif #executables > 1 then
           return vim.fn.input("Multiple found, pick one: ", executables[1], "file")
         else
-          return vim.fn.input("Path to executable: ", cwd .. "/build/", "file")
+          return vim.fn.input("Path to executable: ", cwd .. "/build-gcc16/", "file")
         end
       end
 
@@ -575,6 +584,9 @@ return {
             cwd = "${workspaceFolder}",
             stopOnEntry = false,
             args = {},
+            -- Send stdout/stderr to the DAP console (shown in the dap REPL),
+            -- rather than launching the debuggee in a separate terminal.
+            terminal = "console",
           })
           table.insert(configs, {
             name = "Attach to process (codelldb)",

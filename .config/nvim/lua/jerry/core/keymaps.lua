@@ -28,6 +28,69 @@ keymap.set("c", "<C-l>", "<Right>", { desc = "Move right in command mode" })
 
 -- Normal mode mappings
 keymap.set("n", "<leader>nh", ":nohl<CR>", { desc = "Clear search highlights" })
+keymap.set({ "n", "x" }, "<leader>od", function()
+  local name = vim.api.nvim_buf_get_name(0)
+  local first_line, last_line
+  if vim.fn.mode():match("^[vV\22]") then
+    local anchor = vim.fn.getpos("v")[2]
+    local cursor = vim.fn.getpos(".")[2]
+    first_line, last_line = math.min(anchor, cursor), math.max(anchor, cursor)
+  end
+
+  local severity = {
+    [vim.diagnostic.severity.ERROR] = "ERROR",
+    [vim.diagnostic.severity.WARN] = "WARN",
+    [vim.diagnostic.severity.INFO] = "INFO",
+    [vim.diagnostic.severity.HINT] = "HINT",
+  }
+  local lines = {}
+
+  for _, diagnostic in ipairs(vim.diagnostic.get(0)) do
+    local line = diagnostic.lnum + 1
+    if not first_line or (line >= first_line and line <= last_line) then
+      lines[#lines + 1] = string.format(
+        "%s:%d:%d: %s: %s",
+        name:gsub("[%c]", " "),
+        line,
+        diagnostic.col + 1,
+        severity[diagnostic.severity] or "DIAGNOSTIC",
+        diagnostic.message:gsub("[%c]", " ")
+      )
+    end
+  end
+
+  if #lines == 0 then
+    vim.notify("No diagnostics to send", vim.log.levels.INFO)
+    return
+  end
+
+  local ok, terminal_module = pcall(require, "snacks.terminal")
+  if not ok then
+    vim.notify("Snacks terminal is unavailable", vim.log.levels.ERROR)
+    return
+  end
+  local terminal = terminal_module.get("opencode", { create = false })
+  if not terminal then
+    vim.notify("Open the OpenCode TUI first (<C-a>)", vim.log.levels.WARN)
+    return
+  end
+  local job = vim.b[terminal.buf].terminal_job_id
+  if not job or vim.fn.jobwait({ job }, 0)[1] ~= -1 then
+    vim.notify("The OpenCode terminal is not running", vim.log.levels.WARN)
+    return
+  end
+
+  terminal:show():focus()
+  local prompt = "Please address these diagnostics:\n" .. table.concat(lines, "\n")
+  vim.schedule(function()
+    local sent = pcall(vim.api.nvim_chan_send, job, "\27[200~" .. prompt .. "\27[201~\r")
+    if sent then
+      vim.notify("Sent " .. #lines .. " diagnostics to OpenCode")
+    else
+      vim.notify("Could not send diagnostics to OpenCode", vim.log.levels.ERROR)
+    end
+  end)
+end, { desc = "Send diagnostics to OpenCode" })
 
 -- Increment/decrement numbers
 keymap.set("n", "<leader>+", "<C-a>", { desc = "Increment number" })

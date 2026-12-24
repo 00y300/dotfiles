@@ -39,19 +39,61 @@ return {
         vim.keymap.set({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, opts)
 
         opts.desc = "Smart rename"
-        vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, opts)
+        local function rename()
+          local clients = vim.lsp.get_clients({
+            bufnr = event.buf,
+            method = "textDocument/rename",
+          })
+          if #clients == 0 then
+            return vim.lsp.buf.rename()
+          end
+
+          local function try_client(index)
+            local client = clients[index]
+            if not client then
+              return
+            end
+
+            local filter = function(candidate)
+              return candidate.id == client.id
+            end
+
+            -- Some servers (notably clangd) use an error response for symbols
+            -- they cannot rename, such as namespaces and macros. Check first
+            -- so Neovim does not display that expected response as an error.
+            if not client:supports_method("textDocument/prepareRename") then
+              return vim.lsp.buf.rename(nil, { filter = filter })
+            end
+
+            local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+            client:request("textDocument/prepareRename", params, function(err)
+              if err then
+                return try_client(index + 1)
+              end
+
+              vim.lsp.buf.rename(nil, { filter = filter })
+            end, event.buf)
+          end
+
+          try_client(1)
+        end
+        vim.keymap.set("n", "<leader>rn", rename, opts)
 
         opts.desc = "Show line diagnostics"
         vim.keymap.set("n", "<leader>d", vim.diagnostic.open_float, opts)
 
         opts.desc = "Go to previous diagnostic"
+        local float_on_jump = function(_, bufnr)
+          vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+        end
+
         vim.keymap.set("n", "[d", function()
-          vim.diagnostic.jump({ count = -1, float = true })
+          vim.diagnostic.jump({ count = -1, on_jump = float_on_jump })
         end, opts)
 
         opts.desc = "Go to next diagnostic"
         vim.keymap.set("n", "]d", function()
-          vim.diagnostic.jump({ count = 1, float = true })
+          vim.diagnostic.jump({ count = 1, on_jump = float_on_jump })
         end, opts)
 
         opts.desc = "Show documentation for what is under cursor"
@@ -152,24 +194,17 @@ return {
         "clangd",
         "--background-index",
         "--clang-tidy",
-        -- NO --query-driver: nvcc can't answer `nvcc -E -v -x cuda -` (fails on
-        -- stdin), which corrupts system-include extraction and degrades the parse.
-        -- All includes come from .clangd explicitly, so the driver query is unneeded.
+        -- Query only Nix-wrapped Clang drivers so clangd finds Nix libc++ and SDK
+        -- headers. Do not allow nvcc, whose stdin probe can fail.
+        "--query-driver=/nix/store/*-clang-wrapper-*/bin/clang,/nix/store/*-clang-wrapper-*/bin/clang++",
+      },
+      -- Use C++23 and libc++ for standalone files without a compilation database.
+      -- Project compile_commands.json entries take precedence when available.
+      init_options = {
+        fallbackFlags = { "-std=c++23", "-stdlib=libc++" },
       },
     })
     vim.lsp.enable("clangd")
-
-    -- C/C++ language server
-    vim.lsp.enable("clangd", {
-      capabilities = capabilities,
-    })
-    vim.lsp.config("clangd", {
-      -- cmd = {
-      --   "clangd",
-      --   "--query-driver=**/*esp*gcc,**/*esp*g++",
-      --   "--background-index",
-      -- },
-    })
 
     -- TypeScript/JavaScript language server
 

@@ -12,7 +12,13 @@ return {
       if filename:match("%.h$") or filename:match("%.hh$") or filename:match("%.hpp$") then
         return vim.tbl_extend("force", clangtidy, {
           append_fname = false,
-          args = { "--quiet", filename, "--", "-x", "c++" },
+          args = { "--quiet", filename, "--", "-x", "c++", "-std=c++23", "-stdlib=libc++" },
+        })
+      end
+      if vim.bo.filetype == "cpp" then
+        return vim.tbl_extend("force", clangtidy, {
+          append_fname = false,
+          args = { "--quiet", filename, "--", "-std=c++23", "-stdlib=libc++" },
         })
       end
       return clangtidy
