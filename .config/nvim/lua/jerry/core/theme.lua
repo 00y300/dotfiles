@@ -24,9 +24,9 @@ local latte = {
   sel_fg = "#4c4f69",
   ansi = {
     "#5c5f77", "#d20f39", "#40a02b", "#df8e1d",
-    "#1e66f5", "#ea76cb", "#179299", "#acb0be",
+    "#1e66f5", "#8839ef", "#179299", "#acb0be",
     "#7c7f93", "#d20f39", "#40a02b", "#df8e1d",
-    "#1e66f5", "#ea76cb", "#179299", "#bcc0cc",
+    "#1e66f5", "#8839ef", "#179299", "#bcc0cc",
   },
 }
 
@@ -192,9 +192,6 @@ function M.init()
         refresh_devicons()
       end
     end,
-  })
-  vim.api.nvim_create_autocmd("VimLeavePre", {
-    callback = reset_terminal,
   })
   vim.api.nvim_create_autocmd("FocusGained", {
     callback = M.refresh_all,

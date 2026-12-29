@@ -15,6 +15,12 @@ return {
     -- 1) Reserve a space in the gutter (signcolumn) and define custom diagnostic icons
     vim.opt.signcolumn = "yes"
     vim.diagnostic.config({
+      -- Show clangd/other LSP errors inline as well as in the sign column.
+      virtual_text = {
+        spacing = 4,
+        prefix = "●",
+      },
+      severity_sort = true,
       signs = {
         text = {
           [vim.diagnostic.severity.ERROR] = " ",
@@ -187,6 +193,14 @@ return {
       capabilities = capabilities,
     })
     -- C/C++ language server
+    local is_darwin = vim.uv.os_uname().sysname == "Darwin"
+    local fallback_flags = { "-std=c++23" }
+    if is_darwin then
+      table.insert(fallback_flags, "-stdlib=libc++")
+    else
+      table.insert(fallback_flags, "-stdlib=libstdc++")
+    end
+
     vim.lsp.config("clangd", {
       capabilities = capabilities,
       root_markers = { ".clangd", ".git", "CMakeLists.txt" },
@@ -194,14 +208,16 @@ return {
         "clangd",
         "--background-index",
         "--clang-tidy",
-        -- Query only Nix-wrapped Clang drivers so clangd finds Nix libc++ and SDK
-        -- headers. Do not allow nvcc, whose stdin probe can fail.
-        "--query-driver=/nix/store/*-clang-wrapper-*/bin/clang,/nix/store/*-clang-wrapper-*/bin/clang++",
+        -- Allow the Nix-wrapped compilers used by the project so clangd can
+        -- discover their standard-library and system include paths. Do not
+        -- allow nvcc, whose stdin probe can fail.
+        "--query-driver=/nix/store/*-gcc-wrapper-*/bin/gcc,/nix/store/*-gcc-wrapper-*/bin/g++,/nix/store/*-clang-wrapper-*/bin/clang,/nix/store/*-clang-wrapper-*/bin/clang++,/usr/bin/clang,/usr/bin/clang++,/opt/homebrew/bin/clang,/opt/homebrew/bin/clang++",
       },
-      -- Use C++23 and libc++ for standalone files without a compilation database.
-      -- Project compile_commands.json entries take precedence when available.
+      -- Use C++23 and the platform's default standard library for standalone
+      -- files without a compilation database. Project compile_commands.json
+      -- entries take precedence when available.
       init_options = {
-        fallbackFlags = { "-std=c++23", "-stdlib=libc++" },
+        fallbackFlags = fallback_flags,
       },
     })
     vim.lsp.enable("clangd")
