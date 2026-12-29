@@ -31,6 +31,7 @@ return {
       "vimdoc",
       "nix",
       "c",
+      "cpp",
       "python",
       "latex",
       "java",

@@ -203,7 +203,13 @@ return {
 
     vim.lsp.config("clangd", {
       capabilities = capabilities,
-      root_markers = { ".clangd", ".git", "CMakeLists.txt" },
+      -- Prefer the C++ project root over the enclosing git repo. Markers are
+      -- prioritized in order (a nested list means "any of these").
+      root_markers = {
+        { ".clangd", "compile_commands.json" },
+        "CMakeLists.txt",
+        ".git",
+      },
       cmd = {
         "clangd",
         "--background-index",
